@@ -1,0 +1,5 @@
+# The service running locally or in CI (uvicorn multicloud_rag.api:app --port 8080).
+name: multicloud-rag
+provider: http
+endpoint: http://127.0.0.1:8080/eval/trajectory
+timeout_s: 30
