@@ -1,0 +1,22 @@
+# Local end to end: the RAG service generating through the real llm-gateway image.
+#   docker compose -f deploy/compose/compose.yaml up -d --build
+services:
+  llm-gateway:
+    image: ghcr.io/muhfawad1/llm-gateway:0.1.2
+    command: ["-config", "/etc/llm-gateway/config.yaml"]
+    volumes:
+      - ./gateway.yaml:/etc/llm-gateway/config.yaml:ro
+    ports:
+      - "9090:9090"
+
+  rag:
+    build: ../..
+    environment:
+      RAG_GENERATOR: gateway
+      RAG_GATEWAY_URL: http://llm-gateway:8080/v1
+      RAG_GATEWAY_KEY: sk-local-rag
+      RAG_MODEL: claude-opus
+    ports:
+      - "8080:8080"
+    depends_on:
+      - llm-gateway

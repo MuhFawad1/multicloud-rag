@@ -1,0 +1,20 @@
+# llm-gateway with mock upstreams: the rag service's requests take the real gateway path
+# (auth, model alias, budgets, PII redaction, metrics) without a model provider.
+listen: ":8080"
+admin_listen: ":9090"
+providers:
+  claude-bedrock: {type: mock}
+  claude-vertex:  {type: mock}
+models:
+  claude-opus:
+    targets:
+      - {provider: claude-bedrock, model: anthropic.claude-opus-5-5}
+      - {provider: claude-vertex, model: claude-opus-5-5}
+pricing:
+  anthropic.claude-opus-5-5: {input: 4.00, output: 20.00}
+teams:
+  rag:
+    key_sha256: 1788f7ebae66e84a8662282c72cf2237e57cd9c97ccbe9165ae26fc0a4550ed8 # sk-local-rag, for this file only
+    models: [claude-opus]
+    requests_per_minute: 120
+    pii: redact
