@@ -1,0 +1,68 @@
+name: Live eval
+
+# The same policy suite against real retrieval backends. Each backend runs only when its
+# repository variables exist, so this costs nothing until a cloud is set up
+# (docs/adr/0004 has the per-run cost). Bedrock and Databricks run weekly; Vertex AI's
+# managed database bills while provisioned, so it runs only on demand.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      vertex:
+        description: Also run Vertex AI (apply the GCP stack first, destroy it after)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  bedrock:
+    if: vars.RAG_BEDROCK_KNOWLEDGE_BASE_ID != ''
+    runs-on: ubuntu-latest
+    environment: live-eval
+    env:
+      RAG_BACKEND: bedrock
+      RAG_BEDROCK_KNOWLEDGE_BASE_ID: ${{ vars.RAG_BEDROCK_KNOWLEDGE_BASE_ID }}
+      RAG_AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_EVAL_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: ./.github/actions/live-suite
+
+  vertex:
+    if: github.event_name == 'workflow_dispatch' && inputs.vertex && vars.RAG_VERTEX_RAG_CORPUS != ''
+    runs-on: ubuntu-latest
+    environment: live-eval
+    env:
+      RAG_BACKEND: vertex
+      RAG_VERTEX_RAG_CORPUS: ${{ vars.RAG_VERTEX_RAG_CORPUS }}
+      RAG_VERTEX_LOCATION: ${{ vars.GCP_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_EVAL_SERVICE_ACCOUNT }}
+      - uses: ./.github/actions/live-suite
+
+  databricks:
+    if: vars.RAG_DATABRICKS_VS_INDEX != ''
+    runs-on: ubuntu-latest
+    environment: live-eval
+    env:
+      RAG_BACKEND: databricks
+      RAG_DATABRICKS_VS_ENDPOINT: ${{ vars.RAG_DATABRICKS_VS_ENDPOINT }}
+      RAG_DATABRICKS_VS_INDEX: ${{ vars.RAG_DATABRICKS_VS_INDEX }}
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/live-suite
