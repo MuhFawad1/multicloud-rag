@@ -3,13 +3,13 @@ description: Start the service against the configured backend and run the policy
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
     - shell: bash
       run: |
         uv sync --locked --all-extras
         nohup uv run uvicorn multicloud_rag.api:app --port 8080 > "${RUNNER_TEMP}/rag.log" 2>&1 &
         for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8080/healthz && break; sleep 1; done
-    - uses: MuhFawad1/agent-eval-harness@7aa95ad8f16c77aebcc3539234d1e5bd2d5f2439 # v0.1.0
+    - uses: MuhFawad1/agent-eval-harness@f02f6528e801647a7d2fdd951531ebf703cd8ed4 # v0.2.0
       with:
         suites: evals/suites
         agent: evals/agents/local.yaml
